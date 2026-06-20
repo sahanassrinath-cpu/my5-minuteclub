@@ -14,7 +14,140 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      challenges: {
+        Row: {
+          challenge_date: string
+          completed_at: string | null
+          correct_answers: number
+          id: string
+          points_earned: number
+          questions: Json
+          questions_attempted: number
+          score: number | null
+          started_at: string
+          time_taken_seconds: number | null
+          user_id: string
+        }
+        Insert: {
+          challenge_date: string
+          completed_at?: string | null
+          correct_answers?: number
+          id?: string
+          points_earned?: number
+          questions: Json
+          questions_attempted?: number
+          score?: number | null
+          started_at?: string
+          time_taken_seconds?: number | null
+          user_id: string
+        }
+        Update: {
+          challenge_date?: string
+          completed_at?: string | null
+          correct_answers?: number
+          id?: string
+          points_earned?: number
+          questions?: Json
+          questions_attempted?: number
+          score?: number | null
+          started_at?: string
+          time_taken_seconds?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          age: number
+          best_streak: number
+          created_at: string
+          current_streak: number
+          email: string
+          first_name: string
+          id: string
+          last_challenge_date: string | null
+          mobile_number: string
+          total_challenges_completed: number
+          total_correct_answers: number
+          total_points: number
+          total_questions_attempted: number
+        }
+        Insert: {
+          age: number
+          best_streak?: number
+          created_at?: string
+          current_streak?: number
+          email: string
+          first_name: string
+          id: string
+          last_challenge_date?: string | null
+          mobile_number: string
+          total_challenges_completed?: number
+          total_correct_answers?: number
+          total_points?: number
+          total_questions_attempted?: number
+        }
+        Update: {
+          age?: number
+          best_streak?: number
+          created_at?: string
+          current_streak?: number
+          email?: string
+          first_name?: string
+          id?: string
+          last_challenge_date?: string | null
+          mobile_number?: string
+          total_challenges_completed?: number
+          total_correct_answers?: number
+          total_points?: number
+          total_questions_attempted?: number
+        }
+        Relationships: []
+      }
+      question_history: {
+        Row: {
+          challenge_id: string
+          correct_answer: string
+          explanation: string
+          id: string
+          is_correct: boolean
+          options: Json
+          question: string
+          question_index: number
+          selected_answer: string | null
+        }
+        Insert: {
+          challenge_id: string
+          correct_answer: string
+          explanation: string
+          id?: string
+          is_correct?: boolean
+          options: Json
+          question: string
+          question_index: number
+          selected_answer?: string | null
+        }
+        Update: {
+          challenge_id?: string
+          correct_answer?: string
+          explanation?: string
+          id?: string
+          is_correct?: boolean
+          options?: Json
+          question?: string
+          question_index?: number
+          selected_answer?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_history_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "challenges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
