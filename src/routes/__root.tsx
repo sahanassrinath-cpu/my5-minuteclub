@@ -89,7 +89,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "My 5-Minute Club" },
       { property: "og:description", content: "5 Minutes. 6 Questions. Every Day at 7 PM." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { property: "og:image", content: "https://my5-minuteclub.lovable.app/og-image.png" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://my5-minuteclub.lovable.app/og-image.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
