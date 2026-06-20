@@ -150,7 +150,7 @@ function Stat({
   return (
     <Card className={`rounded-2xl border-none p-4 shadow-sm ${className ?? ""}`}>
       <div className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${tint}`}>
-        <Icon className="h-4.5 w-4.5" />
+        <Icon className="h-5 w-5" />
       </div>
       <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>
       <p className="mt-0.5 font-display text-2xl font-bold">{value}</p>
