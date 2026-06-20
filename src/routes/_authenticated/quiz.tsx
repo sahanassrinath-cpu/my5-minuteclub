@@ -1,0 +1,200 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getOrStartTodayChallenge, submitChallenge } from "@/lib/challenge.functions";
+import { AppShell } from "@/components/app/AppShell";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+export const Route = createFileRoute("/_authenticated/quiz")({
+  component: QuizPage,
+});
+
+const TOTAL_SECONDS = 300;
+
+function QuizPage() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const startFn = useServerFn(getOrStartTodayChallenge);
+  const submitFn = useServerFn(submitChallenge);
+
+  const challengeQ = useQuery({ queryKey: ["today-challenge"], queryFn: () => startFn(), staleTime: 60_000 });
+
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Array<string | null>>(() => Array(6).fill(null));
+  const submittedRef = useRef(false);
+
+  const startedAtMs = useMemo(() => {
+    if (challengeQ.data?.status === "ready") return Date.parse(challengeQ.data.startedAt);
+    return null;
+  }, [challengeQ.data]);
+
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+
+  const elapsed = startedAtMs ? Math.max(0, Math.floor((now - startedAtMs) / 1000)) : 0;
+  const remaining = Math.max(0, TOTAL_SECONDS - elapsed);
+
+  const submitMut = useMutation({
+    mutationFn: (payload: { challengeId: string; answers: Array<string | null>; timeTakenSeconds: number }) =>
+      submitFn({ data: payload }),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      qc.invalidateQueries({ queryKey: ["today-challenge"] });
+      navigate({ to: "/results/$challengeId", params: { challengeId: data.challengeId }, replace: true });
+    },
+  });
+
+  // Auto-redirect if already completed
+  useEffect(() => {
+    if (challengeQ.data?.status === "completed") {
+      navigate({
+        to: "/results/$challengeId",
+        params: { challengeId: challengeQ.data.challengeId },
+        replace: true,
+      });
+    }
+  }, [challengeQ.data, navigate]);
+
+  // Auto-submit on timeout
+  useEffect(() => {
+    if (!challengeQ.data || challengeQ.data.status !== "ready") return;
+    if (submittedRef.current) return;
+    if (remaining <= 0) {
+      submittedRef.current = true;
+      submitMut.mutate({
+        challengeId: challengeQ.data.challengeId,
+        answers,
+        timeTakenSeconds: TOTAL_SECONDS,
+      });
+    }
+  }, [remaining, challengeQ.data, answers, submitMut]);
+
+  if (challengeQ.isLoading || !challengeQ.data) {
+    return (
+      <AppShell hideNav>
+        <div className="flex h-screen items-center justify-center">
+          <div className="text-center">
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
+            <p className="mt-3 text-sm text-muted-foreground">Preparing your 6 questions…</p>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (challengeQ.data.status === "completed") {
+    return null;
+  }
+
+  const questions = challengeQ.data.questions;
+  const current = questions[index];
+  const locked = submitMut.isPending || remaining <= 0;
+
+  function pick(option: string) {
+    if (locked) return;
+    const next = [...answers];
+    next[index] = option;
+    setAnswers(next);
+    setTimeout(() => {
+      if (index < questions.length - 1) {
+        setIndex(index + 1);
+      } else {
+        if (submittedRef.current) return;
+        submittedRef.current = true;
+        submitMut.mutate({
+          challengeId: challengeQ.data!.challengeId,
+          answers: next,
+          timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
+        });
+      }
+    }, 180);
+  }
+
+  const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
+  const ss = String(remaining % 60).padStart(2, "0");
+  const lowTime = remaining <= 30;
+
+  return (
+    <AppShell hideNav>
+      <header className="sticky top-0 z-10 border-b border-border bg-card/95 px-5 py-4 backdrop-blur">
+        <div className="flex items-center justify-between">
+          <div className="text-sm font-semibold text-muted-foreground">
+            Question {index + 1} of {questions.length}
+          </div>
+          <div
+            className={`rounded-full px-3 py-1 font-display text-base font-bold tabular-nums ${
+              lowTime ? "bg-destructive/10 text-destructive animate-pulse" : "bg-primary/10 text-primary"
+            }`}
+          >
+            {mm}:{ss}
+          </div>
+        </div>
+        <div className="mt-3 flex gap-1.5">
+          {questions.map((_, i) => (
+            <div
+              key={i}
+              className={`h-1.5 flex-1 rounded-full transition-colors ${
+                i < index ? "bg-success" : i === index ? "bg-primary" : "bg-muted"
+              }`}
+            />
+          ))}
+        </div>
+      </header>
+
+      <div className="px-5 pt-6">
+        <Card className="rounded-3xl border-none p-6 shadow-sm">
+          <h2 className="font-display text-xl font-bold leading-snug">{current.question}</h2>
+        </Card>
+
+        <div className="mt-5 space-y-3">
+          {current.options.map((opt, i) => {
+            const selected = answers[index] === opt;
+            return (
+              <button
+                key={i}
+                onClick={() => pick(opt)}
+                disabled={locked}
+                className={`flex w-full items-center gap-3 rounded-2xl border-2 bg-card p-4 text-left transition-all ${
+                  selected
+                    ? "border-primary bg-primary/5 scale-[0.99]"
+                    : "border-border hover:border-primary/40 hover:-translate-y-0.5"
+                } ${locked ? "opacity-60" : ""}`}
+              >
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-display font-bold ${
+                    selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {String.fromCharCode(65 + i)}
+                </span>
+                <span className="text-base font-medium">{opt}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {submitMut.isPending && (
+          <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Submitting your answers…
+          </div>
+        )}
+
+        {index > 0 && !locked && (
+          <Button
+            variant="ghost"
+            className="mt-4 w-full text-muted-foreground"
+            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+          >
+            ← Back
+          </Button>
+        )}
+      </div>
+    </AppShell>
+  );
+}
