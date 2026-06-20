@@ -5,7 +5,7 @@ import { getOrStartTodayChallenge, submitChallenge } from "@/lib/challenge.funct
 import { AppShell } from "@/components/app/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/quiz")({
@@ -23,7 +23,7 @@ function QuizPage() {
   const challengeQ = useQuery({ queryKey: ["today-challenge"], queryFn: () => startFn(), staleTime: 60_000 });
 
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Array<string | null>>(() => Array(6).fill(null));
+  const [answerIndexes, setAnswerIndexes] = useState<Array<number | null>>(() => Array(6).fill(null));
   const submittedRef = useRef(false);
 
   const startedAtMs = useMemo(() => {
@@ -96,15 +96,24 @@ function QuizPage() {
   const current = questions[index];
   const locked = submitMut.isPending || remaining <= 0;
 
-  function pick(option: string) {
+  function buildAnswers(indexes = answerIndexes) {
+    return questions.map((question, questionIndex) => {
+      const optionIndex = indexes[questionIndex];
+      return optionIndex === null ? null : question.options[optionIndex] ?? null;
+    });
+  }
+
+  function pick(optionIndex: number) {
     if (locked) return;
-    const next = [...answers];
-    next[index] = option;
-    setAnswers(next);
+    setAnswerIndexes((currentAnswers) => {
+      const nextAnswers = [...currentAnswers];
+      nextAnswers[index] = optionIndex;
+      return nextAnswers;
+    });
   }
 
   const isLast = index === questions.length - 1;
-  const hasAnswer = answers[index] !== null;
+  const hasAnswer = answerIndexes[index] !== null;
 
   function next() {
     if (locked || !hasAnswer) return;
@@ -116,7 +125,7 @@ function QuizPage() {
     submittedRef.current = true;
     submitMut.mutate({
       challengeId: challengeQ.data!.challengeId,
-      answers,
+      answers: buildAnswers(),
       timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
     });
   }
