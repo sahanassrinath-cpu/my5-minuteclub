@@ -89,9 +89,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "My 5-Minute Club" },
       { property: "og:description", content: "5 Minutes. 6 Questions. Every Day at 7 PM." },
       { property: "og:type", content: "website" },
-      { property: "og:image", content: "https://my5-minuteclub.lovable.app/og-image.png" },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/Fetvnf6SJAMov5y1qkGFw5Jitll2/social-images/social-1781949409849-5.webp" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://my5-minuteclub.lovable.app/og-image.png" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/Fetvnf6SJAMov5y1qkGFw5Jitll2/social-images/social-1781949409849-5.webp" },
+      { name: "twitter:title", content: "My 5-Minute Club" },
+      { name: "twitter:description", content: "5 Minutes. 6 Questions. Every Day at 7 PM." },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
