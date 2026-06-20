@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getOrStartTodayChallenge, submitChallenge } from "@/lib/challenge.functions";
 import { AppShell } from "@/components/app/AppShell";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -100,19 +101,24 @@ function QuizPage() {
     const next = [...answers];
     next[index] = option;
     setAnswers(next);
-    setTimeout(() => {
-      if (index < questions.length - 1) {
-        setIndex(index + 1);
-      } else {
-        if (submittedRef.current) return;
-        submittedRef.current = true;
-        submitMut.mutate({
-          challengeId: challengeQ.data!.challengeId,
-          answers: next,
-          timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
-        });
-      }
-    }, 180);
+  }
+
+  const isLast = index === questions.length - 1;
+  const hasAnswer = answers[index] !== null;
+
+  function next() {
+    if (locked || !hasAnswer) return;
+    if (!isLast) {
+      setIndex(index + 1);
+      return;
+    }
+    if (submittedRef.current) return;
+    submittedRef.current = true;
+    submitMut.mutate({
+      challengeId: challengeQ.data!.challengeId,
+      answers,
+      timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
+    });
   }
 
   const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
@@ -183,6 +189,16 @@ function QuizPage() {
             <Loader2 className="h-4 w-4 animate-spin" /> Submitting your answers…
           </div>
         )}
+
+        <div className="mt-6 pb-8">
+          <Button
+            onClick={next}
+            disabled={!hasAnswer || locked}
+            className="h-14 w-full rounded-2xl text-base font-semibold"
+          >
+            {isLast ? "Submit" : "Next"}
+          </Button>
+        </div>
       </div>
     </AppShell>
   );
