@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getOrStartTodayChallenge, submitChallenge } from "@/lib/challenge.functions";
 import { AppShell } from "@/components/app/AppShell";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -183,16 +182,6 @@ function QuizPage() {
           <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Submitting your answers…
           </div>
-        )}
-
-        {index > 0 && !locked && (
-          <Button
-            variant="ghost"
-            className="mt-4 w-full text-muted-foreground"
-            onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          >
-            ← Back
-          </Button>
         )}
       </div>
     </AppShell>
