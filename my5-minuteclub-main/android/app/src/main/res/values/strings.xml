@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">My 5-Minute Club</string>
+    <string name="title_activity_main">My 5-Minute Club</string>
+    <string name="package_name">club.my5minute.app</string>
+    <string name="custom_url_scheme">club.my5minute.app</string>
+</resources>
