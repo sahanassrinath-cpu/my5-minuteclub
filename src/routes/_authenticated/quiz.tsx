@@ -48,6 +48,9 @@ function QuizPage() {
       qc.invalidateQueries({ queryKey: ["today-challenge"] });
       navigate({ to: "/results/$challengeId", params: { challengeId: data.challengeId }, replace: true });
     },
+    onError: () => {
+      submittedRef.current = false;
+    },
   });
 
   // Auto-redirect if already completed
@@ -130,6 +133,16 @@ function QuizPage() {
     });
   }
 
+  function retrySubmit() {
+    if (!challengeQ.data || challengeQ.data.status !== "ready" || submitMut.isPending) return;
+    submittedRef.current = true;
+    submitMut.mutate({
+      challengeId: challengeQ.data.challengeId,
+      answers: buildAnswers(),
+      timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
+    });
+  }
+
   const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
   const ss = String(remaining % 60).padStart(2, "0");
   const lowTime = remaining <= 30;
@@ -201,13 +214,19 @@ function QuizPage() {
           </div>
         )}
 
+        {submitMut.isError && (
+          <div className="mt-6 rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+            Could not submit just now. Please try again.
+          </div>
+        )}
+
         <div className="mt-6 pb-8">
           <Button
-            onClick={next}
-            disabled={!hasAnswer || locked}
+            onClick={remaining <= 0 ? retrySubmit : next}
+            disabled={submitMut.isPending || (remaining > 0 && !hasAnswer)}
             className="h-14 w-full rounded-2xl text-base font-semibold"
           >
-            {isLast ? "Submit" : "Next"}
+            {remaining <= 0 ? "Submit now" : isLast ? "Submit" : "Next"}
           </Button>
         </div>
       </div>
