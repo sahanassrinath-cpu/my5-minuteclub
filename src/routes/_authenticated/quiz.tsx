@@ -6,7 +6,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/quiz")({
   component: QuizPage,
@@ -25,6 +25,7 @@ function QuizPage() {
   const [index, setIndex] = useState(0);
   const [answerIndexes, setAnswerIndexes] = useState<Array<number | null>>(() => Array(6).fill(null));
   const submittedRef = useRef(false);
+  const answersRef = useRef<Array<number | null>>(Array(6).fill(null));
 
   const startedAtMs = useMemo(() => {
     if (challengeQ.data?.status === "ready") return Date.parse(challengeQ.data.startedAt);
@@ -64,6 +65,17 @@ function QuizPage() {
     }
   }, [challengeQ.data, navigate]);
 
+  const buildAnswers = useCallback(
+    (indexes: Array<number | null>) => {
+      if (challengeQ.data?.status !== "ready") return [];
+      return challengeQ.data.questions.map((question, questionIndex) => {
+        const optionIndex = indexes[questionIndex];
+        return optionIndex === null || optionIndex === undefined ? null : question.options[optionIndex] ?? null;
+      });
+    },
+    [challengeQ.data],
+  );
+
   // Auto-submit on timeout
   useEffect(() => {
     if (!challengeQ.data || challengeQ.data.status !== "ready") return;
@@ -72,11 +84,11 @@ function QuizPage() {
       submittedRef.current = true;
       submitMut.mutate({
         challengeId: challengeQ.data.challengeId,
-        answers: buildAnswers(answerIndexes),
+        answers: buildAnswers(answersRef.current),
         timeTakenSeconds: TOTAL_SECONDS,
       });
     }
-  }, [remaining, challengeQ.data, answerIndexes, submitMut]);
+  }, [remaining, challengeQ.data, submitMut, buildAnswers]);
 
   if (challengeQ.isLoading || !challengeQ.data) {
     return (
@@ -98,49 +110,29 @@ function QuizPage() {
   const questions = challengeQ.data.questions;
   const current = questions[index];
   const locked = submitMut.isPending || remaining <= 0;
-
-  function buildAnswers(indexes = answerIndexes) {
-    return questions.map((question, questionIndex) => {
-      const optionIndex = indexes[questionIndex];
-      return optionIndex === null ? null : question.options[optionIndex] ?? null;
-    });
-  }
+  const isLast = index === questions.length - 1;
 
   function pick(optionIndex: number) {
     if (locked) return;
-    setAnswerIndexes((currentAnswers) => {
-      const nextAnswers = [...currentAnswers];
-      nextAnswers[index] = optionIndex;
-      return nextAnswers;
-    });
-  }
+    if (answerIndexes[index] !== null) return; // already answered, ignore
 
-  const isLast = index === questions.length - 1;
-  const hasAnswer = answerIndexes[index] !== null;
+    const nextAnswers = [...answerIndexes];
+    nextAnswers[index] = optionIndex;
+    answersRef.current = nextAnswers;
+    setAnswerIndexes(nextAnswers);
 
-  function next() {
-    if (locked || !hasAnswer) return;
-    if (!isLast) {
-      setIndex(index + 1);
-      return;
+    if (isLast) {
+      if (submittedRef.current) return;
+      submittedRef.current = true;
+      submitMut.mutate({
+        challengeId: challengeQ.data!.challengeId,
+        answers: buildAnswers(nextAnswers),
+        timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
+      });
+    } else {
+      // brief visual confirmation before advancing
+      setTimeout(() => setIndex((i) => (i === index ? i + 1 : i)), 220);
     }
-    if (submittedRef.current) return;
-    submittedRef.current = true;
-    submitMut.mutate({
-      challengeId: challengeQ.data!.challengeId,
-      answers: buildAnswers(),
-      timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
-    });
-  }
-
-  function retrySubmit() {
-    if (!challengeQ.data || challengeQ.data.status !== "ready" || submitMut.isPending) return;
-    submittedRef.current = true;
-    submitMut.mutate({
-      challengeId: challengeQ.data.challengeId,
-      answers: buildAnswers(),
-      timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
-    });
   }
 
   const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
@@ -187,7 +179,7 @@ function QuizPage() {
                 key={i}
                 type="button"
                 onClick={() => pick(i)}
-                disabled={locked}
+                disabled={locked || answerIndexes[index] !== null}
                 className={`flex w-full items-center gap-3 rounded-2xl border-2 bg-card p-4 text-left transition-all ${
                   selected
                     ? "border-primary bg-primary/5 scale-[0.99]"
@@ -216,19 +208,25 @@ function QuizPage() {
 
         {submitMut.isError && (
           <div className="mt-6 rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
-            Could not submit just now. Please try again.
+            <p>Could not submit just now.</p>
+            <Button
+              onClick={() => {
+                if (!challengeQ.data || challengeQ.data.status !== "ready" || submitMut.isPending) return;
+                submittedRef.current = true;
+                submitMut.mutate({
+                  challengeId: challengeQ.data.challengeId,
+                  answers: buildAnswers(answersRef.current),
+                  timeTakenSeconds: Math.min(TOTAL_SECONDS, elapsed),
+                });
+              }}
+              className="mt-3 h-11 w-full rounded-xl"
+            >
+              Retry
+            </Button>
           </div>
         )}
 
-        <div className="mt-6 pb-8">
-          <Button
-            onClick={remaining <= 0 ? retrySubmit : next}
-            disabled={submitMut.isPending || (remaining > 0 && !hasAnswer)}
-            className="h-14 w-full rounded-2xl text-base font-semibold"
-          >
-            {remaining <= 0 ? "Submit now" : isLast ? "Submit" : "Next"}
-          </Button>
-        </div>
+        <div className="pb-8" />
       </div>
     </AppShell>
   );
