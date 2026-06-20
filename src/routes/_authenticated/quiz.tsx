@@ -69,11 +69,11 @@ function QuizPage() {
       submittedRef.current = true;
       submitMut.mutate({
         challengeId: challengeQ.data.challengeId,
-        answers,
+        answers: buildAnswers(answerIndexes),
         timeTakenSeconds: TOTAL_SECONDS,
       });
     }
-  }, [remaining, challengeQ.data, answers, submitMut]);
+  }, [remaining, challengeQ.data, answerIndexes, submitMut]);
 
   if (challengeQ.isLoading || !challengeQ.data) {
     return (
@@ -168,11 +168,12 @@ function QuizPage() {
 
         <div className="mt-5 space-y-3">
           {current.options.map((opt, i) => {
-            const selected = answers[index] === opt;
+            const selected = answerIndexes[index] === i;
             return (
               <button
                 key={i}
-                onClick={() => pick(opt)}
+                type="button"
+                onClick={() => pick(i)}
                 disabled={locked}
                 className={`flex w-full items-center gap-3 rounded-2xl border-2 bg-card p-4 text-left transition-all ${
                   selected
@@ -188,6 +189,7 @@ function QuizPage() {
                   {String.fromCharCode(65 + i)}
                 </span>
                 <span className="text-base font-medium">{opt}</span>
+                {selected && <CheckCircle2 className="ml-auto h-5 w-5 shrink-0 text-primary" />}
               </button>
             );
           })}
